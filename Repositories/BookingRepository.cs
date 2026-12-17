@@ -1,6 +1,7 @@
 using System.Data;
 using BamnbooAirways.Data;
 using BamnbooAirways.Entities;
+using BamnbooAirways.Helpers;
 using Microsoft.EntityFrameworkCore;
 
 namespace BamnbooAirways.Repositories;
@@ -134,7 +135,11 @@ public sealed class BookingRepository(VNAirportDbContext dbContext) : IBookingRe
         }
         if (booking.Status == BookingStatus.Confirmed)
         {
-            booking.Refunds.Add(new Refund { Amount = booking.TotalAmount, Reason = reason });
+            booking.Refunds.Add(new Refund
+            {
+                Amount = RefundCalculationHelper.CalculateRefund(booking.TotalAmount),
+                Reason = reason
+            });
             booking.Status = BookingStatus.Refunded;
         }
         else

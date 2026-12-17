@@ -4,6 +4,7 @@ using System.Text;
 using BamnbooAirways.Data;
 using BamnbooAirways.DTOs;
 using BamnbooAirways.Entities;
+using BamnbooAirways.Helpers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -74,7 +75,7 @@ public sealed class AuthService(
         {
             new Claim("UserId", user.Id.ToString()),
             new Claim("Email", user.Email),
-            new Claim("Role", user.Role.ToString()),
+            new Claim("Role", user.Role == UserRole.Admin ? RoleConstants.Admin : RoleConstants.Customer),
             new Claim("SkyMiles", user.SkyMiles.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };

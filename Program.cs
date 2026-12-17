@@ -1,6 +1,7 @@
 using System.Text;
 using BamnbooAirways.Data;
 using BamnbooAirways.Entities;
+using BamnbooAirways.Middlewares;
 using BamnbooAirways.Repositories;
 using BamnbooAirways.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -62,6 +63,7 @@ public class Program
         builder.Services.AddControllers();
 
         var app = builder.Build();
+        app.UseMiddleware<ExceptionMiddleware>();
         app.UseHttpsRedirection();
         app.UseAuthentication();
         app.UseAuthorization();

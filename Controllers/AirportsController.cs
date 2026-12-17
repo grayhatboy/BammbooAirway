@@ -1,5 +1,6 @@
 using BamnbooAirways.DTOs;
 using BamnbooAirways.Entities;
+using BamnbooAirways.Helpers;
 using BamnbooAirways.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +25,7 @@ public sealed class AirportsController(IEntityService<Airport> airports) : Contr
     }
 
     [HttpPost]
-    [Authorize(Roles = nameof(UserRole.Admin))]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<ActionResult<AirportResponse>> Create(CreateAirportRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Trim().Length != 3 ||

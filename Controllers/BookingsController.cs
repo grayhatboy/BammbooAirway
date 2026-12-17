@@ -1,5 +1,6 @@
 using BamnbooAirways.DTOs;
 using BamnbooAirways.Entities;
+using BamnbooAirways.Helpers;
 using BamnbooAirways.Repositories;
 using BamnbooAirways.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -13,7 +14,7 @@ namespace BamnbooAirways.Controllers;
 public sealed class BookingsController(IBookingService bookings) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Roles = nameof(UserRole.Admin))]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<ActionResult<IReadOnlyList<BookingResponse>>> GetAll(CancellationToken cancellationToken) =>
         Ok((await bookings.ListAsync(cancellationToken)).Select(ToResponse).ToArray());
 
@@ -44,7 +45,7 @@ public sealed class BookingsController(IBookingService bookings) : ControllerBas
     }
 
     [HttpPost("{id:guid}/confirm")]
-    [Authorize(Roles = nameof(UserRole.Admin))]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<ActionResult<BookingResponse>> Confirm(Guid id, CancellationToken cancellationToken)
     {
         try
@@ -99,7 +100,7 @@ public sealed class BookingsController(IBookingService bookings) : ControllerBas
     }
 
     private bool IsOwnerOrAdmin(Booking booking) =>
-        User.IsInRole(nameof(UserRole.Admin)) ||
+        User.IsInRole(RoleConstants.Admin) ||
         (Guid.TryParse(User.FindFirst("UserId")?.Value, out var userId) && booking.UserId == userId);
 
     private static BookingResponse ToResponse(Booking booking) => new(
@@ -109,7 +110,7 @@ public sealed class BookingsController(IBookingService bookings) : ControllerBas
         booking.FlightId,
         booking.DepartureAtUtc,
         booking.BookedAtUtc,
-        booking.Status,
+        BookingStatusConstants.ToValue(booking.Status),
         booking.TotalAmount,
         booking.Tickets.Select(ticket => new TicketResponse(
             ticket.Id,
@@ -117,5 +118,6 @@ public sealed class BookingsController(IBookingService bookings) : ControllerBas
             ticket.FlightSeatId,
             ticket.FlightSeat?.SeatNumber ?? string.Empty,
             ticket.FlightSeat?.Class ?? default,
+            TicketStatusConstants.FromBookingStatus(booking.Status),
             ticket.Price)).ToArray());
 }

@@ -1,5 +1,6 @@
 using BamnbooAirways.DTOs;
 using BamnbooAirways.Entities;
+using BamnbooAirways.Helpers;
 using BamnbooAirways.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,7 +29,7 @@ public sealed class FlightsController(
     }
 
     [HttpPost]
-    [Authorize(Roles = nameof(UserRole.Admin))]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<ActionResult<FlightResponse>> Create(CreateFlightRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.FlightNumber) || request.OriginAirportId == request.DestinationAirportId ||
@@ -62,7 +63,7 @@ public sealed class FlightsController(
     }
 
     [HttpPost("{flightId:guid}/fares")]
-    [Authorize(Roles = nameof(UserRole.Admin))]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<ActionResult<FlightFare>> AddFare(Guid flightId, CreateFlightFareRequest request, CancellationToken cancellationToken)
     {
         if (request.Price <= 0)
@@ -77,7 +78,7 @@ public sealed class FlightsController(
     }
 
     [HttpPost("{flightId:guid}/seats")]
-    [Authorize(Roles = nameof(UserRole.Admin))]
+    [Authorize(Roles = RoleConstants.Admin)]
     public async Task<ActionResult<FlightSeat>> AddSeat(Guid flightId, CreateFlightSeatRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.SeatNumber))
