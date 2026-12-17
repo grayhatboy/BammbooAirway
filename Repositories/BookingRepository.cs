@@ -18,12 +18,14 @@ public sealed class BookingRepository(VNAirportDbContext dbContext) : IBookingRe
     public async Task<Booking> CreateBlockedAsync(Guid userId, Guid flightId, IReadOnlyCollection<Guid> seatIds, CancellationToken cancellationToken = default)
     {
         ValidateSeatSelection(seatIds);
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
         var userExists = await dbContext.Users.AnyAsync(x => x.Id == userId, cancellationToken);
         var flight = await dbContext.Flights.SingleOrDefaultAsync(x => x.Id == flightId, cancellationToken);
         if (!userExists || flight is null)
             throw new BookingRuleException("Người dùng hoặc chuyến bay không tồn tại.");
+
+        if (DateCalculationHelper.HasDeparturePassed(flight.DepartureAtUtc))
+            throw new BookingRuleException("Không thể đặt chuyến bay đã khởi hành.");
 
         var seats = await dbContext.FlightSeats.Where(x => seatIds.Contains(x.Id) && x.FlightId == flightId)
             .ToListAsync(cancellationToken);
@@ -42,7 +44,9 @@ public sealed class BookingRepository(VNAirportDbContext dbContext) : IBookingRe
             UserId = userId,
             FlightId = flightId,
             DepartureAtUtc = flight.DepartureAtUtc,
-            Status = BookingStatus.Blocked,
+            Status = DateCalculationHelper.CanBeBlocked(flight.DepartureAtUtc)
+                ? BookingStatus.Blocked
+                : BookingStatus.Confirmed,
             TotalAmount = seats.Sum(x => fares[x.Class]),
             Tickets = seats.Select(seat => new Ticket
             {
@@ -56,7 +60,6 @@ public sealed class BookingRepository(VNAirportDbContext dbContext) : IBookingRe
 
         await dbContext.Bookings.AddAsync(booking, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
         return (await LoadBooking(booking.Id, cancellationToken))!;
     }
 
@@ -121,7 +124,6 @@ public sealed class BookingRepository(VNAirportDbContext dbContext) : IBookingRe
 
     public async Task<Booking?> CancelAsync(Guid bookingId, string? reason, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
         var booking = await LoadBooking(bookingId, cancellationToken);
         if (booking is null)
             return null;
@@ -135,20 +137,16 @@ public sealed class BookingRepository(VNAirportDbContext dbContext) : IBookingRe
         }
         if (booking.Status == BookingStatus.Confirmed)
         {
+            var refundPercentage = DateCalculationHelper.GetRefundPercentage(booking.DepartureAtUtc);
             booking.Refunds.Add(new Refund
             {
-                Amount = RefundCalculationHelper.CalculateRefund(booking.TotalAmount),
+                Amount = RefundCalculationHelper.CalculateRefund(booking.TotalAmount, refundPercentage),
                 Reason = reason
             });
-            booking.Status = BookingStatus.Refunded;
         }
-        else
-        {
-            booking.Status = BookingStatus.Cancelled;
-        }
+        booking.Status = BookingStatus.Cancelled;
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
         return booking;
     }
 

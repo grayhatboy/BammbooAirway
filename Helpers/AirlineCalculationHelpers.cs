@@ -2,27 +2,38 @@ namespace BamnbooAirways.Helpers;
 
 public static class DateCalculationHelper
 {
-    public static int DaysUntilDeparture(DateTime departureAtUtc, DateTime? nowUtc = null)
+    public const decimal MinimumDaysForBlockedBooking = 14m;
+
+    public static decimal DaysUntilDeparture(DateTime departureAtUtc, DateTime? nowUtc = null)
     {
-        EnsureUtc(departureAtUtc, nameof(departureAtUtc));
-        var current = nowUtc ?? DateTime.UtcNow;
-        EnsureUtc(current, nameof(nowUtc));
-        return DateOnly.FromDateTime(departureAtUtc).DayNumber - DateOnly.FromDateTime(current).DayNumber;
+        var departure = NormalizeUtc(departureAtUtc);
+        var current = NormalizeUtc(nowUtc ?? DateTime.UtcNow);
+        return (decimal)(departure.Ticks - current.Ticks) / TimeSpan.TicksPerDay;
     }
 
-    public static bool HasDeparturePassed(DateTime departureAtUtc, DateTime? nowUtc = null)
+    public static bool CanBeBlocked(DateTime departureAtUtc, DateTime? nowUtc = null) =>
+        DaysUntilDeparture(departureAtUtc, nowUtc) >= MinimumDaysForBlockedBooking;
+
+    public static decimal GetRefundPercentage(DateTime departureAtUtc, DateTime? nowUtc = null)
     {
-        EnsureUtc(departureAtUtc, nameof(departureAtUtc));
-        var current = nowUtc ?? DateTime.UtcNow;
-        EnsureUtc(current, nameof(nowUtc));
-        return departureAtUtc <= current;
+        var daysUntilDeparture = DaysUntilDeparture(departureAtUtc, nowUtc);
+        return daysUntilDeparture switch
+        {
+            >= 14m => 100m,
+            >= 2m => 50m,
+            _ => 0m
+        };
     }
 
-    private static void EnsureUtc(DateTime value, string parameterName)
+    public static bool HasDeparturePassed(DateTime departureAtUtc, DateTime? nowUtc = null) =>
+        DaysUntilDeparture(departureAtUtc, nowUtc) <= 0m;
+
+    private static DateTime NormalizeUtc(DateTime value) => value.Kind switch
     {
-        if (value.Kind != DateTimeKind.Utc)
-            throw new ArgumentException("Date/time value must be UTC.", parameterName);
-    }
+        DateTimeKind.Utc => value,
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+    };
 }
 
 public static class RefundCalculationHelper

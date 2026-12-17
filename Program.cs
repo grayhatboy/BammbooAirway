@@ -28,6 +28,7 @@ public class Program
         builder.Services.AddScoped<ILoyaltyService, LoyaltyService>();
         builder.Services.AddScoped<IPasswordHasher<AirlineUser>, PasswordHasher<AirlineUser>>();
         builder.Services.AddScoped<IAuthService, AuthService>();
+        builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
         builder.Services.AddOptions<JwtOptions>()
             .BindConfiguration(JwtOptions.SectionName)
             .Validate(options => !string.IsNullOrWhiteSpace(options.Issuer), "Jwt:Issuer is required.")
